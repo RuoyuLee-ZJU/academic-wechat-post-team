@@ -66,7 +66,8 @@ def create_docx(path):
 
 
 def call(name, *args, ok=True):
-    result = subprocess.run([sys.executable, str(SCRIPTS / 'run.py'), name, *map(str, args)],
+    # Verify the renderer in the checkout under test, including unmerged changes.
+    result = subprocess.run([sys.executable, str(SCRIPTS / (name + '.py')), *map(str, args)],
                             check=False, capture_output=True, text=True)
     assert (result.returncode == 0) == ok, result.stdout + result.stderr
     return result

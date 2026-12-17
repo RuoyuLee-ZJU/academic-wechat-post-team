@@ -5,6 +5,12 @@ description: Write and revise Chinese academic WeChat posts from papers or draft
 
 # Academic WeChat Post
 
+## 每次运行前必须同步
+
+每次开始撰写、修改、排版、审校或归档任务，先用已安装 Skill 的绝对路径运行 `python3 /技能目录/scripts/run.py sync`。同一对话中的新任务也重新执行。入口会从团队 Git 远端获取 `main`，快进本地版本并显示提交号。成功后，重新读取当前磁盘上的 `SKILL.md` 及任务需要的规范与模板，再处理稿件。同步失败或客户端无法运行同步命令时，说明原因并暂停任务。
+
+配套脚本统一从 `scripts/run.py` 调用。入口会在每次执行辅助命令前同步，从终端启动客户端时的同步也由 `team_skill.py run` 完成。
+
 ## Source of truth
 
 Read [references/style-guide.md](references/style-guide.md) for content and factual rules. For visual formatting, [assets/135editor-reference.html](assets/135editor-reference.html) is the layout reference. It supersedes older HTML examples, any same-named template in the working directory, and approximate CSS snippets in older guidance. Preserve its fixed opening, closing, inline styles, spacing, section modules, recommendation block styling, and footer. Replace article-specific content/images; load recommendation titles from the reviewed [assets/recommendations.json](assets/recommendations.json) snapshot.
@@ -23,7 +29,7 @@ Do not invent facts, data, metadata, figure meanings, or policy claims. Mark und
 ## Two-stage workflow
 
 1. **Writing and revision:** From a paper, PDF, abstract, DOI, pasted text, or draft, produce the requested Chinese article content. The first deliverable is a structured DOCX reading/editing copy for review; do not generate or deliver an HTML file at this stage. If the user explicitly asks for text-only drafting or another format, follow that request. Keep the four-section structure and checks in the style guide. All three conclusion bullets, including the last, must give source-supported policy, planning, or governance recommendations; do not place research limitations or result boundaries in that section.
-2. **One-step layout after DOCX arrives:** Treat the supplied DOCX as the content source. Inspect its title, citation, four sections, bullets, findings, captions, and images. Run [scripts/layout_docx.py](scripts/layout_docx.py) to apply the bundled 135editor reference. Deliver the resulting HTML only after checking content and styling. Do not create an additional DOCX unless requested.
+2. **One-step layout after DOCX arrives:** Treat the supplied DOCX as the content source. Inspect its title, citation, four sections, bullets, findings, captions, and images. Use the synchronized `layout_docx` command below to apply the bundled 135editor reference. Deliver the resulting HTML only after checking content and styling. Do not create an additional DOCX unless requested.
 
 The user may supply a DOCX without a preceding drafting stage; proceed directly to layout. A clear request to export HTML earlier also overrides the staged default.
 
