@@ -5,11 +5,11 @@ description: Write and revise Chinese academic WeChat posts from papers or draft
 
 # Academic WeChat Post
 
-## 每次运行前必须同步
+## 调用时每日同步
 
-每次开始撰写、修改、排版、审校或归档任务，先用已安装 Skill 的绝对路径运行 `python3 /技能目录/scripts/run.py sync`。同一对话中的新任务也重新执行。入口会从团队 Git 远端获取 `main`，快进本地版本并显示提交号。成功后，重新读取当前磁盘上的 `SKILL.md` 及任务需要的规范与模板，再处理稿件。同步失败或客户端无法运行同步命令时，说明原因并暂停任务。
+开始撰写、修改、排版、审校或归档任务时，先用已安装 Skill 的绝对路径运行 `python3 /技能目录/scripts/run.py sync`。按北京时间，每个团队检出当天首次使用时从远端获取 `main`。实际同步时会显示进度和提交号。同步成功后重新读取磁盘上的 `SKILL.md` 和所需规范、模板，再处理稿件。当天再次调用只检查本地记录并使用已同步的版本。首次同步失败时说明原因，暂停当次任务，待下次调用重试。
 
-配套脚本统一从 `scripts/run.py` 调用。入口会在每次执行辅助命令前同步，从终端启动客户端时的同步也由 `team_skill.py run` 完成。
+配套脚本统一从 `scripts/run.py` 调用，沿用同一每日同步记录。同步仅由调用 Skill 或其辅助命令触发。
 
 ## Source of truth
 

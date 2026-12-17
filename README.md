@@ -14,22 +14,22 @@ python3 team_skill.py install --agent codex
 
 `--agent` 可选 `codex`、`claude`、`cursor`，可重复。安装会在仓库内建立 `.venv`、安装 `python-docx` 和 `lxml`，然后把**这一个** Skill 链接到相应用户目录。已有同名 Skill 时会提示冲突。已具备依赖时可用 `--use-system-python`，之后用相同的 Python 环境运行 Skill。Codex 使用 `~/.agents/skills`，Claude Code 使用 `~/.claude/skills`，Cursor 使用 `~/.cursor/skills`。安装后在对应工具的新会话中确认发现了 `academic-wechat-post`。若工具同时识别多个路径，用其 Skill 列表选择同一份团队副本。
 
-## 每次任务前同步
+## 每日首次调用时同步
 
-从稿件目录启动终端 Agent 时，下面的命令会先同步，再启动客户端。
+终端启动命令只打开客户端。Codex、Claude Code 和 Cursor 均在调用本 Skill 后进入同一套同步流程。
 
 ```bash
 python3 /路径/team-skills/team_skill.py run -- codex
 python3 /路径/team-skills/team_skill.py run -- claude
 ```
 
-每次调用 Skill 开始推文任务时，客户端会按 `SKILL.md` 的第一步调用同步入口。桌面或编辑器客户端也可手动执行同一命令。即使本地已经是最新版，入口仍会先向远端核对 `main` 并显示提交号。离线、远端不可用或本地存在未处理改动时，任务暂停。
+按北京时间，每个团队检出在当天首次执行推文任务或辅助命令时同步远端 `main`，终端会显示同步进度和提交号。当天成功同步后，后续调用沿用本地版本。当天首次同步失败时暂停任务，下次调用会重试。
 
 ```bash
 python3 /路径/team-skills/skills/academic-wechat-post/scripts/run.py sync
 ```
 
-已安装旧版且 `run.py sync` 尚不可用时，执行 `python3 /路径/team-skills/team_skill.py sync`。日常排版、字数检查、推荐提取和已发查询使用 `scripts/run.py`，它在每次辅助命令前自动同步。同步检出请保持干净，贡献改动在另外的检出里提交 PR。
+已安装旧版的成员可先运行一次 `python3 /路径/team-skills/team_skill.py sync` 来更新此行为。排版、字数检查、推荐提取和已发查询共用同一每日同步记录。同步检出请保持干净，贡献改动在另外的检出里提交 PR。
 
 ## 团队素材与推荐
 
@@ -52,4 +52,4 @@ python3 tests/test_layout.py
 python3 tests/test_sync_gate.py
 ```
 
-测试从内置 Word 模板生成合成稿件并实际执行排版，核对文本、图注、上下标、图片、标题样式与推荐区。产物默认保存在自动清理的临时目录。用 `--output-dir` 可保留样张。同步测试使用临时 Git 远端，覆盖当前版本核对、快进后排版，以及远端不可达时停止。
+测试从内置 Word 模板生成合成稿件并实际执行排版，核对文本、图注、上下标、图片、标题样式与推荐区。产物默认保存在自动清理的临时目录。用 `--output-dir` 可保留样张。同步测试使用临时 Git 远端，覆盖客户端启动、每日首次同步、当日复用以及同步失败后的重试。

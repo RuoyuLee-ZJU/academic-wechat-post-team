@@ -9,6 +9,7 @@ import os
 import shlex
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -16,6 +17,7 @@ SKILL = ROOT / 'skills' / 'academic-wechat-post'
 REQUIREMENTS = ROOT / 'requirements.txt'
 VENV = ROOT / '.venv'
 PYTHON = VENV / 'bin' / 'python'
+BEIJING = timezone(timedelta(hours=8))
 AGENTS = {
     'codex': '.agents/skills',
     'claude': '.claude/skills',
@@ -65,7 +67,7 @@ def install(agents, use_system_python):
         print(f'{target} → {SKILL}')
 
 
-def sync():
+def sync(receipt):
     if not (ROOT / '.git').exists():
         raise RuntimeError('请从团队 Git 仓库克隆此目录，再运行同步。')
     branch = git('branch', '--show-current')
@@ -76,6 +78,11 @@ def sync():
     remote = git('config', '--get', 'branch.main.remote')
     if not remote or remote == '.' or git('config', '--get', 'branch.main.merge') != 'refs/heads/main':
         raise RuntimeError('main 须跟踪团队远端的 main 分支。')
+    today = datetime.now(BEIJING).date().isoformat()
+    if receipt.is_file() and receipt.read_text(encoding='ascii').strip() == today:
+        return
+
+    print(f'{SKILL.name} 正在同步远端 main（北京时间 {today}）。', flush=True)
     git('fetch', '--no-tags', '--', remote, 'refs/heads/main')
     remote_head = git('rev-parse', 'FETCH_HEAD')
     try:
@@ -85,7 +92,12 @@ def sync():
     git('merge', '--ff-only', remote_head)
     if PYTHON.is_file():
         install_dependencies()
-    print(f"{SKILL.name} 已同步到 {git('rev-parse', '--short', 'HEAD')}", flush=True)
+    commit = git('rev-parse', '--short', 'HEAD')
+    completed_date = datetime.now(BEIJING).date().isoformat()
+    pending = receipt.with_suffix('.tmp')
+    pending.write_text(completed_date + '\n', encoding='ascii')
+    pending.replace(receipt)
+    print(f'{SKILL.name} 已同步到 {commit}。', flush=True)
 
 
 def main():
@@ -94,8 +106,8 @@ def main():
     bootstrap = commands.add_parser('install', help='安装 Python 依赖并链接 Skill')
     bootstrap.add_argument('--agent', choices=AGENTS, action='append', help='可重复，默认 codex')
     bootstrap.add_argument('--use-system-python', action='store_true', help='使用当前已装好依赖的 Python')
-    commands.add_parser('sync', help='从团队远端快进到当前 main，然后显示提交号')
-    run = commands.add_parser('run', help='同步成功后，从当前目录启动本地客户端')
+    commands.add_parser('sync', help='北京时间当天首次使用时同步远端 main')
+    run = commands.add_parser('run', help='从当前目录启动本地客户端')
     run.add_argument('command', nargs=argparse.REMAINDER, help='例如 -- codex')
     args = parser.parse_args()
     command = []
@@ -104,6 +116,12 @@ def main():
         if not command:
             parser.error('run 需要指定要启动的命令，例如 run -- codex')
     try:
+        if command:
+            env = os.environ.copy()
+            if PYTHON.is_file():
+                env['PATH'] = str(PYTHON.parent) + os.pathsep + env['PATH']
+            return subprocess.call(command, env=env)
+
         lock_dir = ROOT / '.team-skill'
         lock_dir.mkdir(exist_ok=True)
         with (lock_dir / 'update.lock').open('a') as lock:
@@ -111,12 +129,7 @@ def main():
             if args.action == 'install':
                 install(args.agent or ['codex'], args.use_system_python)
             else:
-                sync()
-        if command:
-            env = os.environ.copy()
-            if PYTHON.is_file():
-                env['PATH'] = str(PYTHON.parent) + os.pathsep + env['PATH']
-            return subprocess.call(command, env=env)
+                sync(lock_dir / 'last-sync-date')
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f'操作失败：{exc}', file=sys.stderr)
         return 1

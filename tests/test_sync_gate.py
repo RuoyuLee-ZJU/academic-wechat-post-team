@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that installed skill commands synchronize before processing a task."""
+"""Verify the daily skill sync and the network-free client launcher."""
 from __future__ import annotations
 
 import json
@@ -45,10 +45,24 @@ def verify(work):
     installed_skill = work / 'installed-skill'
     installed_skill.symlink_to(member / SKILL, target_is_directory=True)
     command = (sys.executable, str(installed_skill / 'scripts/run.py'))
-    assert initial in execute(work, *command, 'sync').stdout
+    receipt = member / '.team-skill' / 'last-sync-date'
+    unavailable = work / 'offline'
+    remote.rename(unavailable)
+    launched = execute(work, sys.executable, str(member / 'team_skill.py'), 'run', '--',
+                       sys.executable, '-c', 'print("client started")')
+    assert launched.stdout.strip() == 'client started' and not launched.stderr
+    assert not receipt.exists()
+    first_failure = execute(work, *command, 'sync', ok=False)
+    assert '正在同步远端 main' in first_failure.stdout
+    assert not receipt.exists()
+    unavailable.rename(remote)
 
+    first = execute(work, *command, 'sync')
+    assert initial in first.stdout and '正在同步远端 main' in first.stdout
+    first_receipt = receipt.read_text(encoding='ascii')
     current = remote / SNAPSHOT
     recommendations = json.loads(current.read_text(encoding='utf-8'))
+    original_title = recommendations[0]
     recommendations[0] = '已审核的新标题'
     current.write_text(json.dumps(recommendations, ensure_ascii=False), encoding='utf-8')
     updated = commit('Update team recommendations')
@@ -57,20 +71,32 @@ def verify(work):
     create_docx(source)
     output = work / 'layout.html'
     result = execute(work, *command, 'layout_docx', str(source), '-o', str(output))
+    assert not result.stderr
+    rendered = html.fromstring(output.read_text(encoding='utf-8'))
+    assert rendered.xpath('//*[@data-wechat-recommendation="1"]/text()') == ['●' + original_title]
+    assert execute(work, *command, 'sync').stdout == ''
+    assert receipt.read_text(encoding='ascii') == first_receipt
+
+    remote.rename(unavailable)
+    # Same-day work still succeeds when Git cannot contact the remote.
+    execute(work, *command, 'layout_docx', str(source), '-o', str(output))
+    # An older receipt makes the next use eligible for a remote refresh.
+    old_receipt = '2000-01-01\n'
+    receipt.write_text(old_receipt, encoding='ascii')
+    blocked = work / 'blocked.html'
+    failure = execute(work, *command, 'layout_docx', str(source), '-o', str(blocked), ok=False)
+    assert '正在同步远端 main' in failure.stderr and not blocked.exists()
+    assert receipt.read_text(encoding='ascii') == old_receipt
+    unavailable.rename(remote)
+
+    result = execute(work, *command, 'layout_docx', str(source), '-o', str(output))
     assert updated in result.stderr
     rendered = html.fromstring(output.read_text(encoding='utf-8'))
     assert rendered.xpath('//*[@data-wechat-recommendation="1"]/text()') == ['●已审核的新标题']
     result = execute(work, *command, 'sync_recommendations', str(output))
-    assert json.loads(result.stdout) == recommendations
-    assert updated in result.stderr
-
-    remote.rename(work / 'offline')
-    execute(work, *command, 'sync', ok=False)
-    blocked = work / 'blocked.html'
-    execute(work, *command, 'layout_docx', str(source), '-o', str(blocked), ok=False)
-    assert not blocked.exists()
+    assert json.loads(result.stdout) == recommendations and not result.stderr
     assert execute(member, 'git', 'rev-parse', '--short', 'HEAD').stdout.strip() == updated
-    print('同步入口、辅助命令自动更新、最新版推荐、JSON 输出和断网停止均通过。')
+    print('启动无同步、每日首次同步、同日离线复用、失败重试和最新版排版均通过。')
 
 
 if __name__ == '__main__':

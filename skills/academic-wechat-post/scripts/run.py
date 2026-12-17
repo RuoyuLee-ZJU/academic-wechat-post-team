@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize the team skill, then run a bundled helper."""
+"""Check the daily team sync, then run a bundled helper."""
 from __future__ import annotations
 
 import argparse
