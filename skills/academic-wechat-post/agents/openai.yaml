@@ -1,0 +1,4 @@
+interface:
+  display_name: "Academic WeChat Post"
+  short_description: "Draft academic WeChat posts; format final DOCX as 135editor HTML"
+  default_prompt: "Use $academic-wechat-post to draft the Chinese academic WeChat article. When I provide the final DOCX, apply my fixed 135editor HTML layout."
